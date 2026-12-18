@@ -1,0 +1,1938 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>物質加熱曲線與微觀粒子模擬器</title>
+  <style>
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-card: #ffffff;
+      --border-color: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --primary: #1d4ed8;
+      --primary-light: #dbeafe;
+      --accent-orange: #ea580c;
+      --accent-orange-light: #ffedd5;
+      --accent-red: #dc2626;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* 頂部導覽列 */
+    header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 18px;
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: var(--text-main);
+    }
+
+    .mode-switcher {
+      display: flex;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 16px;
+      border-radius: 7px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    .mode-btn.active {
+      background: var(--bg-card);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .mode-btn.active.sugar-mode {
+      color: var(--accent-orange);
+    }
+
+    .overlay-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #1e40af;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .overlay-toggle input {
+      width: 18px;
+      height: 18px;
+      accent-color: #2563eb;
+      cursor: pointer;
+    }
+
+    .overlay-toggle.hidden {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* 主內容區：左 42% / 右 58% */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 42% 58%;
+      gap: 14px;
+      padding: 14px 20px;
+      min-height: 0;
+    }
+
+    .col-left, .col-right {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .card-header {
+      padding: 8px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f8fafc;
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-weight: 700;
+    }
+
+    .badge-blue {
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+
+    .badge-orange {
+      background: var(--accent-orange-light);
+      color: var(--accent-orange);
+    }
+
+    /* 左側上下視窗比例 */
+    .macro-card {
+      flex: 52;
+      min-height: 0;
+    }
+
+    .micro-card {
+      flex: 48;
+      min-height: 0;
+      border: 2px solid #94a3b8;
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 微觀粒子圖例 */
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot-water {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 1px solid #1e3a8a;
+    }
+
+    .dot-sugar {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 1.5px solid #b45309;
+    }
+
+    /* 右側上下視窗比例 */
+    .chart-card {
+      flex: 68;
+      min-height: 0;
+    }
+
+    .chart-card canvas {
+      cursor: crosshair;
+    }
+
+    .info-card {
+      flex: 32;
+      min-height: 0;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .metrics-row {
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+    }
+
+    .metric-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 120px;
+    }
+
+    .metric-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .metric-value {
+      font-size: 1.45rem;
+      font-weight: 900;
+      color: var(--text-main);
+      line-height: 1.1;
+    }
+
+    .metric-value.temp-val {
+      color: var(--accent-red);
+    }
+
+    .metric-value.state-val {
+      font-size: 1.15rem;
+      color: var(--primary);
+    }
+
+    /* 糖濃度進度條 */
+    .conc-box {
+      flex: 1;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 9px;
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .conc-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: #9a3412;
+    }
+
+    .conc-bar-bg {
+      height: 12px;
+      background: #dbeafe;
+      border-radius: 99px;
+      overflow: hidden;
+      display: flex;
+      border: 1px solid #cbd5e1;
+    }
+
+    .conc-bar-water {
+      background: #3b82f6;
+      height: 100%;
+      transition: width 0.1s linear;
+    }
+
+    .conc-bar-sugar {
+      background: #f59e0b;
+      height: 100%;
+      flex: 1;
+    }
+
+    .observation-box {
+      background: #f0f9ff;
+      border-left: 4px solid #0284c7;
+      padding: 8px 12px;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.94rem;
+      line-height: 1.45;
+      color: #0c4a6e;
+      font-weight: 600;
+    }
+
+    .observation-box.sugar-theme {
+      background: #fff7ed;
+      border-left-color: #ea580c;
+      color: #7c2d12;
+    }
+
+    /* 底部時間軸控制列 */
+    footer {
+      background: var(--bg-card);
+      border-top: 1px solid var(--border-color);
+      padding: 10px 20px 12px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    .controls-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      border: 1px solid var(--border-color);
+      background: #ffffff;
+      color: var(--text-main);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+
+    .ctrl-btn:hover {
+      background: #f1f5f9;
+    }
+
+    .ctrl-btn.primary {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+      min-width: 96px;
+      justify-content: center;
+    }
+
+    .ctrl-btn.primary:hover {
+      background: #1e40af;
+    }
+
+    .speed-group {
+      display: flex;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .speed-btn {
+      border: none;
+      background: #ffffff;
+      padding: 7px 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-right: 1px solid var(--border-color);
+      font-family: inherit;
+    }
+
+    .speed-btn:last-child {
+      border-right: none;
+    }
+
+    .speed-btn.active {
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+
+    .scrubber-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .time-label {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--text-main);
+      min-width: 110px;
+      text-align: right;
+    }
+
+    input[type="range"]#timeSlider {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #3b82f6 0%, #f59e0b 65%, #ef4444 100%);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]#timeSlider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #dc2626;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      cursor: grab;
+      transition: transform 0.1s;
+    }
+
+    input[type="range"]#timeSlider::-webkit-slider-thumb:active {
+      transform: scale(1.15);
+      cursor: grabbing;
+    }
+
+    .quick-jumps {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .jump-label {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    .jump-btn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+
+    .jump-btn:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .jump-btn.active {
+      background: #1e293b;
+      color: #ffffff;
+      border-color: #1e293b;
+    }
+
+    /* 小螢幕響應式支援 */
+    @media (max-width: 1024px) {
+      body {
+        height: auto;
+        overflow-y: auto;
+      }
+      main {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+      .macro-card, .micro-card {
+        height: 280px;
+      }
+      .chart-card {
+        height: 360px;
+      }
+      header {
+        flex-wrap: wrap;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部導覽列 -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🔥</div>
+      <h1>物質加熱曲線與微觀粒子模擬器</h1>
+    </div>
+
+    <div class="mode-switcher">
+      <button id="btnModePure" class="mode-btn active" type="button">純水加熱曲線（標準相變）</button>
+      <button id="btnModeSugar" class="mode-btn" type="button">糖水溶液（玻璃糖實驗對照）</button>
+    </div>
+
+    <label id="overlayToggleWrap" class="overlay-toggle hidden">
+      <input type="checkbox" id="chkOverlayPure" checked>
+      <span>疊加純水曲線（虛線對照）</span>
+    </label>
+  </header>
+
+  <!-- 主畫面兩欄佈局 -->
+  <main>
+    <!-- 左欄：巨觀 + 微觀 -->
+    <section class="col-left">
+      <div class="card macro-card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>🧪 巨觀現象視窗</span>
+            <span class="badge badge-blue" id="macroBadge">開口玻璃燒杯</span>
+          </div>
+          <span style="font-size: 0.82rem; color: #64748b; font-weight: 700;">持續穩定供熱中</span>
+        </div>
+        <div class="canvas-wrap" id="macroWrap">
+          <canvas id="macroCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="card micro-card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>🔍 超級放大鏡：微觀粒子視角</span>
+          </div>
+          <div class="legend">
+            <div class="legend-item">
+              <span class="dot-water"></span>
+              <span>水粒子</span>
+            </div>
+            <div class="legend-item" id="legendSugar" style="display: none;">
+              <span class="dot-sugar"></span>
+              <span>糖粒子</span>
+            </div>
+          </div>
+        </div>
+        <div class="canvas-wrap" id="microWrap">
+          <canvas id="microCanvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右欄：即時加熱曲線 + 狀態卡片 -->
+    <section class="col-right">
+      <div class="card chart-card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>📈 即時加熱曲線圖</span>
+            <span class="badge badge-blue" id="chartHint">可點擊曲線任意位置跳轉時間</span>
+          </div>
+          <span id="chartRangeLabel" style="font-size: 0.82rem; color: #64748b; font-weight: 700;">溫度範圍：-20°C ~ 130°C</span>
+        </div>
+        <div class="canvas-wrap" id="chartWrap">
+          <canvas id="chartCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="card info-card">
+        <div class="metrics-row">
+          <div class="metric-box">
+            <div class="metric-label">目前溫度</div>
+            <div class="metric-value temp-val" id="valTemp">-20.0°C</div>
+          </div>
+          <div class="metric-box" style="min-width: 165px;">
+            <div class="metric-label">物質狀態</div>
+            <div class="metric-value state-val" id="valState">固態（冰）</div>
+          </div>
+          <!-- 糖水模式專用濃度條 -->
+          <div class="conc-box" id="concBox" style="display: none;">
+            <div class="conc-header">
+              <span id="concWaterText">剩餘水分：100%</span>
+              <span id="concSugarText">糖濃度：低</span>
+            </div>
+            <div class="conc-bar-bg">
+              <div class="conc-bar-water" id="concBarWater" style="width: 65%;"></div>
+              <div class="conc-bar-sugar"></div>
+            </div>
+          </div>
+        </div>
+        <div class="observation-box" id="obsText">
+          觀察重點：水粒子整齊排列成規則形狀，在原地微微振動；隨著持續加熱，溫度穩步上升。
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 底部時間軸控制列 -->
+  <footer>
+    <div class="controls-top">
+      <div class="btn-group">
+        <button id="btnPlay" class="ctrl-btn primary" type="button">▶ 播放</button>
+        <button id="btnReset" class="ctrl-btn" type="button">↺ 重設</button>
+      </div>
+
+      <div class="speed-group" title="播放倍速">
+        <button class="speed-btn" data-speed="0.5" type="button">0.5x</button>
+        <button class="speed-btn active" data-speed="1" type="button">1x</button>
+        <button class="speed-btn" data-speed="2" type="button">2x</button>
+      </div>
+
+      <div class="scrubber-wrap">
+        <input type="range" id="timeSlider" min="0" max="100" step="0.1" value="0">
+        <div class="time-label" id="timeLabel">加熱進度 0%</div>
+      </div>
+    </div>
+
+    <div class="quick-jumps" id="quickJumps">
+      <!-- 由 JS 依模式動態生成 -->
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * 物質加熱曲線與微觀粒子模擬器
+     * 單一離線檔案，純 HTML5 Canvas + Vanilla JS 實作
+     */
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. 狀態管理與全域變數
+      // ==========================================
+      const state = {
+        mode: 'pure', // 'pure' | 'sugar'
+        t: 0,         // 0 ~ 100 時間軸進度
+        isPlaying: false,
+        speed: 1,
+        overlayPure: true,
+        lastTimestamp: 0,
+        animClock: 0  // 持續遞增的視覺動畫計時器（秒）
+      };
+
+      // DOM 元素
+      const el = {
+        btnModePure: document.getElementById('btnModePure'),
+        btnModeSugar: document.getElementById('btnModeSugar'),
+        overlayToggleWrap: document.getElementById('overlayToggleWrap'),
+        chkOverlayPure: document.getElementById('chkOverlayPure'),
+        legendSugar: document.getElementById('legendSugar'),
+        macroBadge: document.getElementById('macroBadge'),
+        chartRangeLabel: document.getElementById('chartRangeLabel'),
+        valTemp: document.getElementById('valTemp'),
+        valState: document.getElementById('valState'),
+        concBox: document.getElementById('concBox'),
+        concWaterText: document.getElementById('concWaterText'),
+        concSugarText: document.getElementById('concSugarText'),
+        concBarWater: document.getElementById('concBarWater'),
+        obsText: document.getElementById('obsText'),
+        btnPlay: document.getElementById('btnPlay'),
+        btnReset: document.getElementById('btnReset'),
+        timeSlider: document.getElementById('timeSlider'),
+        timeLabel: document.getElementById('timeLabel'),
+        quickJumps: document.getElementById('quickJumps'),
+        speedBtns: document.querySelectorAll('.speed-btn'),
+        macroCanvas: document.getElementById('macroCanvas'),
+        microCanvas: document.getElementById('microCanvas'),
+        chartCanvas: document.getElementById('chartCanvas'),
+        macroWrap: document.getElementById('macroWrap'),
+        microWrap: document.getElementById('microWrap'),
+        chartWrap: document.getElementById('chartWrap')
+      };
+
+      // Canvas Contexts 與邏輯尺寸
+      const canvases = {
+        macro: { canvas: el.macroCanvas, ctx: el.macroCanvas.getContext('2d'), w: 0, h: 0 },
+        micro: { canvas: el.microCanvas, ctx: el.microCanvas.getContext('2d'), w: 0, h: 0 },
+        chart: { canvas: el.chartCanvas, ctx: el.chartCanvas.getContext('2d'), w: 0, h: 0 }
+      };
+
+      // ==========================================
+      // 2. 物理與曲線數學模型 (由時間 t: 0~100 驅動)
+      // ==========================================
+
+      function getPureWaterData(t) {
+        let temp = -20;
+        let stage = 'A';
+        let stateText = '固態（冰）';
+        let iceFrac = 1;       // 剩餘冰比例 0~1
+        let liquidFrac = 0;    // 液態水比例 0~1 (相對滿水)
+        let evapFrac = 0;      // 已蒸發比例 0~1
+        let boilingIntensity = 0;
+        let obs = '';
+
+        if (t <= 15) {
+          stage = 'A';
+          const u = t / 15;
+          temp = -20 + 20 * u;
+          iceFrac = 1;
+          liquidFrac = 0;
+          obs = '【A 段・固態冰】水粒子整齊排列在固定位置原地振動。持續加熱時，粒子越振越快，溫度穩定上升。';
+        } else if (t <= 35) {
+          stage = 'B';
+          const u = (t - 15) / 20;
+          temp = 0;
+          iceFrac = 1 - u;
+          liquidFrac = u;
+          stateText = '固液共存（冰＋水）';
+          obs = '【B 段・0°C 熔化平台】爐火熱量全部用來拆散整齊的粒子排列，因此溫度停在 0°C 不變，形成水平平台！';
+        } else if (t <= 60) {
+          stage = 'C';
+          const u = (t - 35) / 25;
+          temp = 100 * u;
+          iceFrac = 0;
+          liquidFrac = 1;
+          stateText = '液態（水）';
+          boilingIntensity = u > 0.8 ? (u - 0.8) * 1.5 : 0;
+          obs = '【C 段・液態水升溫】冰塊完全融化後，水粒子可以自由滑動。繼續加熱，粒子移動越來越快，溫度直線上升。';
+        } else if (t <= 90) {
+          stage = 'D';
+          const u = (t - 60) / 30;
+          temp = 100;
+          iceFrac = 0;
+          liquidFrac = 1 - u;
+          evapFrac = u;
+          boilingIntensity = 1;
+          stateText = '液氣共存（水＋水蒸氣）';
+          obs = '【D 段・100°C 沸騰平台】水開始劇烈沸騰！熱量用來幫助水粒子掙脫液面飛走，溫度死守 100°C 形成水平平台。';
+        } else {
+          stage = 'E';
+          const u = (t - 90) / 10;
+          temp = 100 + 30 * u;
+          iceFrac = 0;
+          liquidFrac = 0;
+          evapFrac = 1;
+          boilingIntensity = 0;
+          stateText = '氣態（水蒸氣）';
+          obs = '【E 段・水分蒸乾】開口燒杯中的液態水已全部變成水蒸氣跑光了，剩餘的高溫水蒸氣若繼續吸熱，溫度會再次上升。';
+        }
+
+        return { temp, stage, stateText, iceFrac, liquidFrac, evapFrac, boilingIntensity, obs };
+      }
+
+      function getSugarSolutionData(t) {
+        let temp = 20;
+        let stage = '1';
+        let stateText = '升溫與溶解';
+        let dissolveFrac = 0;     // 0: 未溶, 1: 全溶
+        let waterRemain = 1;      // 剩餘水分比例 1 -> 0.02
+        let liquidLevel = 0.85;   // 巨觀液面高度比例
+        let boilingIntensity = 0;
+        let viscosity = 0.2;      // 黏稠度 0~1
+        let caramelTint = 0;      // 焦黃程度 0~1
+        let obs = '';
+
+        if (t <= 25) {
+          stage = '1';
+          const u = t / 25;
+          temp = 20 + 85 * u; // 20 -> 105°C
+          dissolveFrac = Math.min(1, t / 19); // 約 85°C 全溶
+          waterRemain = 1;
+          liquidLevel = 0.85;
+          boilingIntensity = u > 0.9 ? (u - 0.9) * 3 : 0;
+          stateText = dissolveFrac < 1 ? '升溫溶解中（糖＋水）' : '清澈糖水（超過 100°C 仍未沸騰）';
+          obs = '【① 升溫與溶解】加熱讓水粒子撞擊變快，底部白砂糖逐漸溶解。注意！過了 100°C 仍未沸騰，因為糖粒子拉住了水粒子。';
+        } else if (t <= 75) {
+          stage = '2';
+          const u = (t - 25) / 50;
+          // 105~108°C 停留很久，接著隨濃縮微幅上彎爬升至 125°C
+          temp = 105 + 4 * u + 16 * Math.pow(u, 2.6);
+          dissolveFrac = 1;
+          waterRemain = 1 - 0.88 * u; // 1.0 -> 0.12
+          liquidLevel = 0.85 - 0.52 * u; // 0.85 -> 0.33
+          boilingIntensity = 1 - 0.3 * u;
+          viscosity = 0.2 + 0.5 * u;
+          stateText = '沸騰濃縮（沸點緩慢上升）';
+          obs = '【② 沸騰濃縮・傾斜平台】只有水粒子會飛走，糖粒子全部留下來！濃度越來越高、擋住液面，使沸點一路爬升，曲線不再是平的。';
+        } else {
+          stage = '3';
+          const u = (t - 75) / 25;
+          // 換了更陡的斜率：125 -> 155°C (約在 t=95.8 通過 150°C)
+          temp = 125 + 30 * u;
+          dissolveFrac = 1;
+          waterRemain = Math.max(0.01, 0.12 * (1 - u));
+          liquidLevel = 0.33 - 0.05 * u; // 停留在濃縮糖漿低液面
+          boilingIntensity = 0.5 * (1 - 0.6 * u);
+          viscosity = 0.7 + 0.3 * u;
+          caramelTint = temp > 151 ? Math.min(1, (temp - 151) / 5) : 0;
+          stateText = temp >= 150 ? '熔融糖漿（達 150°C 硬脆期！）' : '水分近耗盡（溫度急劇飆升）';
+          obs = temp >= 150
+            ? '【③ 達標 150°C 硬脆期】水分幾乎燒乾，溫度快速飆升！此時離火倒模冷卻就能得到玻璃糖；超過 151°C 會開始微黃焦化喔！'
+            : '【③ 水分近耗盡・斜率變陡】鍋裡幾乎只剩高溫熔融糖粒子，不再消耗大量熱量蒸發水分，因此溫度曲線突然變得很陡！';
+        }
+
+        return {
+          temp, stage, stateText, dissolveFrac, waterRemain,
+          liquidLevel, boilingIntensity, viscosity, caramelTint, obs
+        };
+      }
+
+      // 純水對照參考曲線（疊加在糖水圖表上）
+      function getPureReferenceTemp(t) {
+        if (t <= 23) {
+          return 20 + (80 / 23) * t;
+        }
+        if (t <= 75) {
+          return 100;
+        }
+        return null; // 75 之後純水已蒸乾
+      }
+
+      // ==========================================
+      // 3. 微觀粒子系統 (平滑回應時間軸拖曳)
+      // ==========================================
+      const NUM_WATER = 72; // 12 x 6 晶格
+      const NUM_SUGAR = 24;
+
+      const waterParticles = [];
+      const sugarParticles = [];
+      const macroBubbles = [];
+      const macroSteams = [];
+
+      function initParticles() {
+        waterParticles.length = 0;
+        const cols = 12, rows = 6;
+        for (let i = 0; i < NUM_WATER; i++) {
+          const c = i % cols;
+          const r = Math.floor(i / cols); // 0 = 最底層, 5 = 最頂層
+          // 讓上層粒子優先融化與蒸發
+          const meltOrder = (rows - 1 - r) / rows + (Math.random() * 0.14);
+          const evapOrder = ((rows - 1 - r) * cols + c) / NUM_WATER;
+          waterParticles.push({
+            id: i,
+            gx: (c + 0.5) / cols,      // 0~1 正規化晶格座標
+            gy: (r + 0.5) / rows,      // 0(底)~1(頂)
+            x: (c + 0.5) / cols,
+            y: 0.1 + (r / rows) * 0.45,
+            vx: (Math.random() - 0.5) * 0.4,
+            vy: (Math.random() - 0.5) * 0.4,
+            phase: Math.random() * Math.PI * 2,
+            meltThreshold: Math.min(0.98, Math.max(0.02, meltOrder)),
+            evapThreshold: evapOrder,
+            gasY: Math.random(),       // 氣態飄飛用 Y (0~1)
+            gasX: Math.random()
+          });
+        }
+
+        sugarParticles.length = 0;
+        for (let i = 0; i < NUM_SUGAR; i++) {
+          const colsS = 8;
+          const c = i % colsS;
+          const r = Math.floor(i / colsS);
+          sugarParticles.push({
+            id: i,
+            pileX: 0.18 + (c / (colsS - 1)) * 0.64 + (Math.random() - 0.5) * 0.03,
+            pileY: 0.06 + r * 0.075,
+            x: 0.15 + Math.random() * 0.7,
+            y: 0.08 + Math.random() * 0.55,
+            vx: (Math.random() - 0.5) * 0.25,
+            vy: (Math.random() - 0.5) * 0.25,
+            dissolveThreshold: i / NUM_SUGAR
+          });
+        }
+
+        // 巨觀氣泡與水蒸氣池
+        for (let i = 0; i < 36; i++) {
+          macroBubbles.push({
+            x: Math.random(),
+            y: Math.random(),
+            r: 2.5 + Math.random() * 5,
+            speed: 0.4 + Math.random() * 0.7
+          });
+        }
+        for (let i = 0; i < 24; i++) {
+          macroSteams.push({
+            x: 0.2 + Math.random() * 0.6,
+            y: Math.random(),
+            size: 10 + Math.random() * 14,
+            drift: (Math.random() - 0.5) * 0.3,
+            speed: 0.3 + Math.random() * 0.4
+          });
+        }
+      }
+
+      // 更新粒子位置 (dt 單位：秒)
+      function updateParticles(dt) {
+        const safeDt = Math.min(dt, 0.05);
+
+        if (state.mode === 'pure') {
+          const d = getPureWaterData(state.t);
+          // 液面在微觀視窗的高度 (0=底部, 1=頂部)
+          const surfaceY = 0.08 + d.liquidFrac * 0.58;
+          const tempFactor = Math.max(0.15, (d.temp + 25) / 125);
+
+          for (const p of waterParticles) {
+            const isSolid = (d.stage === 'A') || (d.stage === 'B' && d.iceFrac > (1 - p.meltThreshold));
+            const isGas = (d.stage === 'E') || (d.stage === 'D' && p.evapThreshold < d.evapFrac);
+
+            if (isSolid) {
+              // 整齊晶格原地振動
+              const targetX = 0.14 + p.gx * 0.72;
+              const targetY = 0.07 + p.gy * 0.46;
+              p.x += (targetX - p.x) * 0.25;
+              p.y += (targetY - p.y) * 0.25;
+            } else if (isGas) {
+              // 氣體直接向上高速飛離視窗
+              const gasSpeed = (d.stage === 'E' ? 1.5 : 0.95) * (0.8 + (p.id % 5) * 0.12);
+              p.gasY += gasSpeed * safeDt;
+              p.gasX += Math.sin(state.animClock * 3 + p.phase) * 0.25 * safeDt;
+              if (p.gasY > 1.15) {
+                p.gasY = d.stage === 'E' ? 0.15 + Math.random() * 0.2 : Math.max(0.08, surfaceY);
+                p.gasX = 0.1 + Math.random() * 0.8;
+              }
+              if (p.gasX < 0.05) p.gasX = 0.05;
+              if (p.gasX > 0.95) p.gasX = 0.95;
+            } else {
+              // 液態自由滑動
+              const speedScale = 0.35 + tempFactor * 1.15;
+              p.x += p.vx * speedScale * safeDt;
+              p.y += p.vy * speedScale * safeDt;
+
+              // 邊界反彈
+              if (p.x < 0.06) { p.x = 0.06; p.vx = Math.abs(p.vx); }
+              if (p.x > 0.94) { p.x = 0.94; p.vx = -Math.abs(p.vx); }
+              if (p.y < 0.06) { p.y = 0.06; p.vy = Math.abs(p.vy); }
+              const maxY = Math.max(0.12, surfaceY - 0.03);
+              if (p.y > maxY) { p.y = maxY; p.vy = -Math.abs(p.vy); }
+            }
+          }
+        } else {
+          // 糖水模式
+          const d = getSugarSolutionData(state.t);
+          const surfaceY = 0.12 + d.liquidLevel * 0.62;
+          const speedScale = 0.4 + ((d.temp - 20) / 135) * 1.3;
+          const evapFrac = 1 - d.waterRemain;
+
+          // 更新水粒子
+          for (const p of waterParticles) {
+            const isGas = d.stage !== '1' && p.evapThreshold < evapFrac;
+            if (isGas) {
+              // 只有水粒子飛出液面跑掉
+              const gasSpeed = 1.05 * (0.85 + (p.id % 4) * 0.12);
+              p.gasY += gasSpeed * safeDt;
+              p.gasX += Math.sin(state.animClock * 4 + p.phase) * 0.2 * safeDt;
+              if (p.gasY > 1.15) {
+                p.gasY = surfaceY;
+                p.gasX = 0.1 + Math.random() * 0.8;
+              }
+            } else {
+              p.x += p.vx * speedScale * safeDt;
+              p.y += p.vy * speedScale * safeDt;
+              if (p.x < 0.06) { p.x = 0.06; p.vx = Math.abs(p.vx); }
+              if (p.x > 0.94) { p.x = 0.94; p.vx = -Math.abs(p.vx); }
+              if (p.y < 0.06) { p.y = 0.06; p.vy = Math.abs(p.vy); }
+              const maxY = Math.max(0.14, surfaceY - 0.03);
+              if (p.y > maxY) { p.y = maxY; p.vy = -Math.abs(p.vy); }
+            }
+          }
+
+          // 更新糖粒子（永遠留在液體裡，不會蒸發！）
+          for (const s of sugarParticles) {
+            const isDissolved = d.dissolveFrac > s.dissolveThreshold;
+            if (!isDissolved) {
+              // 堆積在杯底
+              s.x += (s.pileX - s.x) * 0.2;
+              s.y += (s.pileY - s.y) * 0.2;
+            } else {
+              const sSpeed = (0.25 + ((d.temp - 20) / 135) * 0.95) * (1 - d.viscosity * 0.25);
+              s.x += s.vx * sSpeed * safeDt;
+              s.y += s.vy * sSpeed * safeDt;
+              if (s.x < 0.08) { s.x = 0.08; s.vx = Math.abs(s.vx); }
+              if (s.x > 0.92) { s.x = 0.92; s.vx = -Math.abs(s.vx); }
+              if (s.y < 0.07) { s.y = 0.07; s.vy = Math.abs(s.vy); }
+              const maxY = Math.max(0.16, surfaceY - 0.04);
+              if (s.y > maxY) { s.y = maxY; s.vy = -Math.abs(s.vy); }
+            }
+          }
+        }
+
+        // 更新巨觀氣泡與蒸氣
+        for (const b of macroBubbles) {
+          b.y += b.speed * safeDt;
+          if (b.y > 1) {
+            b.y = 0;
+            b.x = 0.1 + Math.random() * 0.8;
+          }
+        }
+        for (const st of macroSteams) {
+          st.y += st.speed * safeDt;
+          if (st.y > 1) {
+            st.y = 0;
+            st.x = 0.2 + Math.random() * 0.6;
+          }
+        }
+      }
+
+      // ==========================================
+      // 4. 繪製【巨觀現象視窗】(開口玻璃燒杯)
+      // ==========================================
+      function drawMacro() {
+        const { ctx, w, h } = canvases.macro;
+        if (w <= 0 || h <= 0) return;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // 背景淡淡實驗室格線
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, w, h);
+
+        const isPure = state.mode === 'pure';
+        const d = isPure ? getPureWaterData(state.t) : getSugarSolutionData(state.t);
+
+        // 燒杯幾何尺寸
+        const cx = w * 0.44;
+        const beakerW = Math.min(w * 0.42, h * 0.56);
+        const beakerH = h * 0.56;
+        const beakerTop = h * 0.20;
+        const beakerBottom = beakerTop + beakerH;
+        const beakerLeft = cx - beakerW / 2;
+        const beakerRight = cx + beakerW / 2;
+
+        // 1. 爐架與火焰
+        const standY = beakerBottom + 4;
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(beakerLeft - 14, standY);
+        ctx.lineTo(beakerRight + 14, standY);
+        ctx.stroke();
+
+        // 支架腳
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(beakerLeft - 4, standY);
+        ctx.lineTo(beakerLeft - 12, h - 8);
+        ctx.moveTo(beakerRight + 4, standY);
+        ctx.lineTo(beakerRight + 12, h - 8);
+        ctx.stroke();
+
+        // 動畫火焰
+        const flicker = Math.sin(state.animClock * 18) * 3;
+        const flameH = Math.min(34, h - standY - 10);
+        if (flameH > 8) {
+          // 外焰橘紅
+          ctx.fillStyle = 'rgba(249, 115, 22, 0.85)';
+          ctx.beginPath();
+          ctx.moveTo(cx - 24, standY + flameH);
+          ctx.quadraticCurveTo(cx - 18, standY + 4, cx, standY + 2 + flicker * 0.5);
+          ctx.quadraticCurveTo(cx + 18, standY + 4, cx + 24, standY + flameH);
+          ctx.closePath();
+          ctx.fill();
+
+          // 內焰藍色
+          ctx.fillStyle = 'rgba(59, 130, 246, 0.9)';
+          ctx.beginPath();
+          ctx.moveTo(cx - 13, standY + flameH);
+          ctx.quadraticCurveTo(cx - 9, standY + 12, cx, standY + 10 - flicker * 0.4);
+          ctx.quadraticCurveTo(cx + 9, standY + 12, cx + 13, standY + flameH);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 2. 燒杯內液體與內容物
+        const maxLiqH = beakerH * 0.72;
+        const liqFrac = isPure ? d.liquidFrac : d.liquidLevel;
+        const liqH = maxLiqH * liqFrac;
+        const liqTop = beakerBottom - liqH;
+
+        ctx.save();
+        // 裁切在燒杯內部
+        ctx.beginPath();
+        ctx.roundRect(beakerLeft + 3, beakerTop, beakerW - 6, beakerH - 3, [0, 0, 12, 12]);
+        ctx.clip();
+
+        if (liqH > 1) {
+          if (isPure) {
+            const grad = ctx.createLinearGradient(0, liqTop, 0, beakerBottom);
+            grad.addColorStop(0, 'rgba(96, 165, 250, 0.45)');
+            grad.addColorStop(1, 'rgba(37, 99, 235, 0.62)');
+            ctx.fillStyle = grad;
+          } else {
+            // 糖水：從清澈淡藍白轉為微琥珀黃（若超過 151°C）
+            const r = Math.round(224 + d.caramelTint * 28);
+            const g = Math.round(242 - d.caramelTint * 52);
+            const b = Math.round(254 - d.caramelTint * 165);
+            const alpha = 0.55 + d.viscosity * 0.25;
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+          }
+          ctx.fillRect(beakerLeft, liqTop, beakerW, liqH);
+
+          // 液面波紋高光
+          ctx.strokeStyle = isPure ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.85)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(beakerLeft + 4, liqTop);
+          ctx.lineTo(beakerRight - 4, liqTop);
+          ctx.stroke();
+        }
+
+        // 純水模式：冰塊
+        if (isPure && d.iceFrac > 0.01) {
+          const scale = 0.35 + 0.65 * d.iceFrac;
+          const cubes = [
+            { ox: -0.22, oy: 0.14, rot: -0.15 },
+            { ox: 0.16, oy: 0.12, rot: 0.2 },
+            { ox: -0.02, oy: 0.32, rot: 0.08 }
+          ];
+          const baseY = d.liquidFrac > 0.15 ? liqTop + 14 : beakerBottom - 18;
+          for (const c of cubes) {
+            const cw = 30 * scale;
+            const ch = 26 * scale;
+            ctx.save();
+            ctx.translate(cx + c.ox * beakerW, Math.min(beakerBottom - ch / 2 - 4, baseY - c.oy * 40 * (1 - d.liquidFrac * 0.6)));
+            ctx.rotate(c.rot);
+            ctx.fillStyle = 'rgba(219, 234, 254, 0.88)';
+            ctx.strokeStyle = '#60a5fa';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.roundRect(-cw / 2, -ch / 2, cw, ch, 5);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // 糖水模式：未溶解的底部白砂糖堆積
+        if (!isPure && d.dissolveFrac < 0.99) {
+          const moundH = 26 * (1 - d.dissolveFrac);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.beginPath();
+          ctx.moveTo(beakerLeft + 8, beakerBottom);
+          ctx.quadraticCurveTo(cx, beakerBottom - moundH * 1.8, beakerRight - 8, beakerBottom);
+          ctx.closePath();
+          ctx.fill();
+          // 糖粒質感小點
+          ctx.fillStyle = '#cbd5e1';
+          for (let i = 0; i < 18 * (1 - d.dissolveFrac); i++) {
+            const sx = beakerLeft + 18 + ((i * 37) % (beakerW - 36));
+            const sy = beakerBottom - 3 - ((i * 13) % Math.max(4, moundH));
+            ctx.fillRect(sx, sy, 2, 2);
+          }
+        }
+
+        // 沸騰氣泡
+        if (d.boilingIntensity > 0.05 && liqH > 10) {
+          const activeCount = Math.floor(macroBubbles.length * d.boilingIntensity);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.lineWidth = 1.3;
+          for (let i = 0; i < activeCount; i++) {
+            const b = macroBubbles[i];
+            const bx = beakerLeft + 10 + b.x * (beakerW - 20);
+            const by = beakerBottom - 6 - b.y * (liqH - 8);
+            const br = (!isPure && d.stage === '3') ? b.r * 1.45 : b.r;
+            ctx.beginPath();
+            ctx.arc(bx, by, br, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        // 3. 開口水蒸氣飄散（從開口燒杯頂部向上飄出）
+        const steamIntensity = isPure
+          ? (d.stage === 'D' ? 1 : d.stage === 'E' ? 0.55 : d.temp > 75 ? 0.25 : 0)
+          : (d.stage === '2' ? 0.9 : d.stage === '3' ? 0.25 : d.temp > 80 ? 0.2 : 0);
+
+        if (steamIntensity > 0) {
+          const count = Math.floor(macroSteams.length * steamIntensity);
+          for (let i = 0; i < count; i++) {
+            const st = macroSteams[i];
+            const sx = beakerLeft + st.x * beakerW + Math.sin(state.animClock * 2 + i) * 8;
+            const sy = beakerTop + 10 - st.y * (beakerTop + 25);
+            const alpha = (1 - st.y) * 0.45 * steamIntensity;
+            ctx.fillStyle = `rgba(148, 163, 184, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, st.size * (0.6 + st.y * 0.8), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 4. 繪製開口玻璃燒杯外框與刻度
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        // 左壺嘴微外翻
+        ctx.moveTo(beakerLeft - 6, beakerTop);
+        ctx.lineTo(beakerLeft, beakerTop + 8);
+        ctx.lineTo(beakerLeft, beakerBottom - 12);
+        ctx.quadraticCurveTo(beakerLeft, beakerBottom, beakerLeft + 12, beakerBottom);
+        ctx.lineTo(beakerRight - 12, beakerBottom);
+        ctx.quadraticCurveTo(beakerRight, beakerBottom, beakerRight, beakerBottom - 12);
+        ctx.lineTo(beakerRight, beakerTop + 8);
+        ctx.lineTo(beakerRight + 4, beakerTop);
+        ctx.stroke();
+
+        // 刻度線
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.45)';
+        ctx.lineWidth = 1.5;
+        for (let k = 1; k <= 4; k++) {
+          const ty = beakerBottom - (beakerH * 0.18 * k);
+          ctx.beginPath();
+          ctx.moveTo(beakerLeft + 6, ty);
+          ctx.lineTo(beakerLeft + (k % 2 === 0 ? 18 : 12), ty);
+          ctx.stroke();
+        }
+
+        // 5. 探針溫度計（插入燒杯右側並顯示即時溫度）
+        const probeX = beakerRight - 22;
+        const probeBottom = beakerBottom - 16;
+        const probeTop = beakerTop - 26;
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(probeX, probeTop);
+        ctx.lineTo(probeX, probeBottom);
+        ctx.stroke();
+
+        // 探針連接線與右側數位顯示盒
+        const boxX = Math.min(w - 102, beakerRight + 18);
+        const boxY = beakerTop + 12;
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(probeX, probeTop);
+        ctx.quadraticCurveTo(probeX + 20, probeTop - 12, boxX + 42, boxY);
+        ctx.stroke();
+
+        // 數位溫度計主機
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, 88, 52, 8);
+        ctx.fill();
+
+        ctx.fillStyle = '#ecfdf5';
+        ctx.beginPath();
+        ctx.roundRect(boxX + 6, boxY + 6, 76, 28, 4);
+        ctx.fill();
+
+        ctx.fillStyle = '#dc2626';
+        ctx.font = '900 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${d.temp.toFixed(1)}°C`, boxX + 44, boxY + 21);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 10px sans-serif';
+        ctx.fillText('探針溫度計', boxX + 44, boxY + 43);
+
+        // 6. 放大鏡取樣虛線框（視覺連結下方微觀視窗）
+        const sampleY = liqH > 20 ? Math.min(beakerBottom - 22, liqTop + 10) : beakerBottom - 28;
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(cx - 8, sampleY, 16, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, sampleY + 16);
+        ctx.lineTo(cx - 8, h);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // ==========================================
+      // 5. 繪製【微觀粒子視窗】
+      // ==========================================
+      function drawMicro() {
+        const { ctx, w, h } = canvases.micro;
+        if (w <= 0 || h <= 0) return;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const isPure = state.mode === 'pure';
+        const d = isPure ? getPureWaterData(state.t) : getSugarSolutionData(state.t);
+
+        // 背景
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        // 計算液面像素 Y
+        const surfaceNorm = isPure ? (0.08 + d.liquidFrac * 0.58) : (0.12 + d.liquidLevel * 0.62);
+        const surfacePy = h * (1 - surfaceNorm);
+
+        // 繪製液體淡色背景區域
+        const hasLiquid = isPure ? d.liquidFrac > 0.01 : true;
+        if (hasLiquid) {
+          ctx.fillStyle = isPure ? 'rgba(219, 234, 254, 0.5)' : `rgba(254, 243, 199, ${0.25 + d.viscosity * 0.35})`;
+          ctx.fillRect(0, surfacePy, w, h - surfacePy);
+
+          // 液面虛線
+          ctx.strokeStyle = isPure ? 'rgba(59, 130, 246, 0.45)' : 'rgba(234, 88, 12, 0.45)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(0, surfacePy);
+          ctx.lineTo(w, surfacePy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#64748b';
+          ctx.font = '700 11px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('液面（上方為空氣）', 8, Math.max(14, surfacePy - 6));
+        }
+
+        // 繪製水粒子
+        const rWater = Math.max(5.5, Math.min(8, w * 0.019));
+        for (const p of waterParticles) {
+          let drawX, drawY, isGas = false, isSolid = false;
+
+          if (isPure) {
+            isSolid = (d.stage === 'A') || (d.stage === 'B' && d.iceFrac > (1 - p.meltThreshold));
+            isGas = (d.stage === 'E') || (d.stage === 'D' && p.evapThreshold < d.evapFrac);
+
+            if (isSolid) {
+              const vib = (1.2 + Math.max(0, (d.temp + 20) / 20) * 2.2);
+              drawX = p.x * w + Math.sin(state.animClock * 28 + p.phase) * vib;
+              drawY = h * (1 - p.y) + Math.cos(state.animClock * 26 + p.phase) * vib;
+            } else if (isGas) {
+              // E 段只顯示少量高速飛離的水蒸氣粒子
+              if (d.stage === 'E' && p.id % 5 !== 0) continue;
+              drawX = p.gasX * w;
+              drawY = h * (1 - p.gasY);
+            } else {
+              drawX = p.x * w;
+              drawY = h * (1 - p.y);
+            }
+          } else {
+            const evapFrac = 1 - d.waterRemain;
+            isGas = d.stage !== '1' && p.evapThreshold < evapFrac;
+            if (isGas) {
+              // 過多蒸發粒子時節流顯示，維持畫面清爽
+              if (d.stage === '3' && p.id % 4 !== 0) continue;
+              if (d.stage === '2' && p.id % 2 !== 0) continue;
+              drawX = p.gasX * w;
+              drawY = h * (1 - p.gasY);
+            } else {
+              drawX = p.x * w;
+              drawY = h * (1 - p.y);
+            }
+          }
+
+          // 氣態速度尾跡
+          if (isGas) {
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.35)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(drawX, drawY);
+            ctx.lineTo(drawX, drawY + 14);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = isSolid ? '#38bdf8' : (isGas ? '#60a5fa' : '#2563eb');
+          ctx.strokeStyle = isSolid ? '#0284c7' : '#1e3a8a';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(drawX, drawY, rWater, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // 球體小反光
+          ctx.fillStyle = 'rgba(255,255,255,0.6)';
+          ctx.beginPath();
+          ctx.arc(drawX - rWater * 0.3, drawY - rWater * 0.3, rWater * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 糖水模式：繪製較大顆的橘黃色糖粒子
+        if (!isPure) {
+          const rSugar = rWater * 1.55;
+          for (const s of sugarParticles) {
+            const sx = s.x * w;
+            const sy = h * (1 - s.y);
+            ctx.fillStyle = '#f59e0b';
+            ctx.strokeStyle = '#b45309';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(sx, sy, rSugar, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.beginPath();
+            ctx.arc(sx - rSugar * 0.3, sy - rSugar * 0.3, rSugar * 0.28, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      // ==========================================
+      // 6. 繪製【即時加熱曲線圖】
+      // ==========================================
+      const chartPadding = { left: 62, right: 32, top: 28, bottom: 44 };
+
+      function drawChart() {
+        const { ctx, w, h } = canvases.chart;
+        if (w <= 0 || h <= 0) return;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        const isPure = state.mode === 'pure';
+        const plotW = w - chartPadding.left - chartPadding.right;
+        const plotH = h - chartPadding.top - chartPadding.bottom;
+
+        const minT = isPure ? -30 : 0;
+        const maxT = isPure ? 140 : 170;
+
+        const xOf = (tVal) => chartPadding.left + (tVal / 100) * plotW;
+        const yOf = (tempVal) => chartPadding.top + plotH - ((tempVal - minT) / (maxT - minT)) * plotH;
+
+        // 1. 水平參考格線與刻度
+        const yTicks = isPure ? [-20, 0, 50, 100, 130] : [20, 50, 100, 105, 125, 150];
+        ctx.font = '700 12px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        for (const yt of yTicks) {
+          const py = yOf(yt);
+          const isKey = (isPure && (yt === 0 || yt === 100)) || (!isPure && (yt === 100 || yt === 105 || yt === 150));
+
+          ctx.strokeStyle = isKey ? (yt === 150 ? 'rgba(220, 38, 38, 0.55)' : 'rgba(100, 116, 139, 0.5)') : '#f1f5f9';
+          ctx.lineWidth = isKey ? 1.5 : 1;
+          ctx.setLineDash(isKey ? [5, 4] : []);
+          ctx.beginPath();
+          ctx.moveTo(chartPadding.left, py);
+          ctx.lineTo(w - chartPadding.right, py);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = yt === 150 ? '#dc2626' : '#475569';
+          ctx.fillText(`${yt}°C`, chartPadding.left - 8, py);
+        }
+
+        // 2. 區段垂直分隔虛線與區段名稱
+        ctx.textAlign = 'center';
+        if (isPure) {
+          const splits = [15, 35, 60, 90];
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 4]);
+          for (const s of splits) {
+            const px = xOf(s);
+            ctx.beginPath();
+            ctx.moveTo(px, chartPadding.top);
+            ctx.lineTo(px, chartPadding.top + plotH);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+
+          const labels = [
+            { t: 7.5, title: 'A', sub: '冰' },
+            { t: 25, title: 'B', sub: '冰＋水' },
+            { t: 47.5, title: 'C', sub: '水' },
+            { t: 75, title: 'D', sub: '水＋水蒸氣' },
+            { t: 95, title: 'E', sub: '水蒸氣' }
+          ];
+          for (const lb of labels) {
+            const px = xOf(lb.t);
+            ctx.fillStyle = '#334155';
+            ctx.font = '800 13px sans-serif';
+            ctx.fillText(lb.title, px, chartPadding.top + plotH + 16);
+            ctx.fillStyle = '#64748b';
+            ctx.font = '700 11px sans-serif';
+            ctx.fillText(lb.sub, px, chartPadding.top + plotH - 12);
+          }
+
+          // 關鍵點標註
+          ctx.fillStyle = '#1e40af';
+          ctx.font = '800 12px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('熔點 0°C（開始熔化）', xOf(15) + 4, yOf(0) - 12);
+          ctx.fillText('水的沸點 100°C（開始沸騰）', xOf(60) + 4, yOf(100) - 12);
+        } else {
+          const splits = [25, 75];
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 4]);
+          for (const s of splits) {
+            const px = xOf(s);
+            ctx.beginPath();
+            ctx.moveTo(px, chartPadding.top);
+            ctx.lineTo(px, chartPadding.top + plotH);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+
+          const labels = [
+            { t: 12.5, title: '① 升溫與溶解' },
+            { t: 50, title: '② 沸騰濃縮（沸點緩升）' },
+            { t: 87.5, title: '③ 水分近耗盡' }
+          ];
+          for (const lb of labels) {
+            ctx.fillStyle = '#475569';
+            ctx.font = '800 12px sans-serif';
+            ctx.fillText(lb.title, xOf(lb.t), chartPadding.top + plotH - 12);
+          }
+
+          // 150°C 硬脆期標註
+          ctx.fillStyle = '#dc2626';
+          ctx.font = '800 12px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText('150°C 硬脆期（玻璃糖達標）', chartPadding.left + 8, yOf(150) - 10);
+
+          // 開始沸騰標註
+          ctx.fillStyle = '#c2410c';
+          ctx.fillText('開始沸騰 (約 105°C)', xOf(25) + 4, yOf(105) - 14);
+        }
+
+        // 3. 座標軸（含箭頭）
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        // Y軸
+        ctx.moveTo(chartPadding.left, chartPadding.top + plotH);
+        ctx.lineTo(chartPadding.left, chartPadding.top - 10);
+        // X軸
+        ctx.moveTo(chartPadding.left, chartPadding.top + plotH);
+        ctx.lineTo(w - chartPadding.right + 10, chartPadding.top + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 13px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('溫度 (°C)', chartPadding.left - 44, chartPadding.top - 16);
+        ctx.textAlign = 'right';
+        ctx.fillText(isPure ? '加熱時間 →' : '加熱時間 (約 0 ~ 20 分鐘) →', w - chartPadding.right + 8, chartPadding.top + plotH + 30);
+
+        // 4. 糖水模式：疊加純水虛線對照
+        if (!isPure && state.overlayPure) {
+          ctx.strokeStyle = 'rgba(59, 130, 246, 0.75)';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          for (let tt = 0; tt <= 75; tt += 1) {
+            const refT = getPureReferenceTemp(tt);
+            if (tt === 0) ctx.moveTo(xOf(tt), yOf(refT));
+            else ctx.lineTo(xOf(tt), yOf(refT));
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#2563eb';
+          ctx.font = '800 12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('純水參考線（100°C 平坦平台）', xOf(50), yOf(100) + 15);
+        }
+
+        // 5. 繪製主加熱曲線
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (isPure) {
+          // A~D 實線
+          ctx.strokeStyle = '#1d4ed8';
+          ctx.beginPath();
+          for (let tt = 0; tt <= 90; tt += 0.5) {
+            const pt = getPureWaterData(tt).temp;
+            if (tt === 0) ctx.moveTo(xOf(tt), yOf(pt));
+            else ctx.lineTo(xOf(tt), yOf(pt));
+          }
+          ctx.stroke();
+
+          // E 段淡藍虛線（開口燒杯水蒸氣繼續吸熱）
+          ctx.strokeStyle = '#38bdf8';
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          for (let tt = 90; tt <= 100; tt += 0.5) {
+            const pt = getPureWaterData(tt).temp;
+            if (tt === 90) ctx.moveTo(xOf(tt), yOf(pt));
+            else ctx.lineTo(xOf(tt), yOf(pt));
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.strokeStyle = '#ea580c';
+          ctx.beginPath();
+          for (let tt = 0; tt <= 100; tt += 0.5) {
+            const pt = getSugarSolutionData(tt).temp;
+            if (tt === 0) ctx.moveTo(xOf(tt), yOf(pt));
+            else ctx.lineTo(xOf(tt), yOf(pt));
+          }
+          ctx.stroke();
+        }
+
+        // 6. 繪製當前時間的移動紅點與浮標
+        const curData = isPure ? getPureWaterData(state.t) : getSugarSolutionData(state.t);
+        const cx = xOf(state.t);
+        const cy = yOf(curData.temp);
+
+        // 垂直對齊輔助線
+        ctx.strokeStyle = 'rgba(220, 38, 38, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx, chartPadding.top + plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 紅點外圈脈動
+        const pulse = 9 + Math.sin(state.animClock * 6) * 2.5;
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, pulse, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 紅點主體
+        ctx.fillStyle = '#dc2626';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 即時溫度浮標
+        const tagText = `${curData.temp.toFixed(1)}°C`;
+        ctx.font = '900 13px sans-serif';
+        const tw = ctx.measureText(tagText).width + 16;
+        const tx = Math.min(w - chartPadding.right - tw, Math.max(chartPadding.left + 4, cx - tw / 2));
+        const ty = cy - 34 < chartPadding.top ? cy + 14 : cy - 34;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.roundRect(tx, ty, tw, 24, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagText, tx + tw / 2, ty + 12);
+      }
+
+      // ==========================================
+      // 7. UI 文字與控制項同步
+      // ==========================================
+      function updateUI() {
+        const isPure = state.mode === 'pure';
+        const d = isPure ? getPureWaterData(state.t) : getSugarSolutionData(state.t);
+
+        el.valTemp.textContent = `${d.temp.toFixed(1)}°C`;
+        el.valState.textContent = d.stateText;
+        el.obsText.textContent = d.obs;
+        el.timeSlider.value = state.t;
+
+        if (isPure) {
+          el.timeLabel.textContent = `加熱進度 ${Math.round(state.t)}%`;
+        } else {
+          const mins = (state.t / 100) * 20;
+          el.timeLabel.textContent = `約 ${mins.toFixed(1)} 分鐘`;
+
+          const waterPct = Math.round(d.waterRemain * 100);
+          el.concWaterText.textContent = `剩餘水分：${waterPct}%`;
+          let concLabel = '低';
+          if (waterPct < 15) concLabel = '極高（熔融糖漿）';
+          else if (waterPct < 45) concLabel = '高';
+          else if (waterPct < 75) concLabel = '中';
+          el.concSugarText.textContent = `糖濃度：${concLabel}`;
+          el.concBarWater.style.width = `${Math.max(3, waterPct * 0.72)}%`;
+        }
+
+        // 高亮目前所屬的快速跳轉按鈕
+        const jumpBtns = el.quickJumps.querySelectorAll('.jump-btn');
+        jumpBtns.forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.stage === d.stage);
+        });
+      }
+
+      function renderQuickJumps() {
+        el.quickJumps.innerHTML = '<span class="jump-label">快速跳轉區段：</span>';
+        const items = state.mode === 'pure'
+          ? [
+              { label: 'A 固態冰', t: 5, stage: 'A' },
+              { label: 'B 0°C 開始熔化', t: 22, stage: 'B' },
+              { label: 'C 液態水升溫', t: 48, stage: 'C' },
+              { label: 'D 100°C 開始沸騰', t: 72, stage: 'D' },
+              { label: 'E 水分蒸乾', t: 95, stage: 'E' }
+            ]
+          : [
+              { label: '① 升溫與溶解', t: 10, stage: '1' },
+              { label: '② 開始沸騰 (105°C)', t: 30, stage: '2' },
+              { label: '② 持續濃縮緩升', t: 58, stage: '2' },
+              { label: '③ 水分耗盡陡升', t: 82, stage: '3' },
+              { label: '③ 150°C 硬脆期', t: 95.8, stage: '3' }
+            ];
+
+        items.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'jump-btn';
+          btn.textContent = item.label;
+          btn.dataset.stage = item.stage;
+          btn.addEventListener('click', () => {
+            state.t = item.t;
+            updateUI();
+          });
+          el.quickJumps.appendChild(btn);
+        });
+      }
+
+      function switchMode(newMode) {
+        state.mode = newMode;
+        state.t = 0;
+        state.isPlaying = false;
+        el.btnPlay.textContent = '▶ 播放';
+
+        const isPure = newMode === 'pure';
+        el.btnModePure.classList.toggle('active', isPure);
+        el.btnModeSugar.classList.toggle('active', !isPure);
+        el.btnModeSugar.classList.toggle('sugar-mode', !isPure);
+
+        el.overlayToggleWrap.classList.toggle('hidden', isPure);
+        el.legendSugar.style.display = isPure ? 'none' : 'flex';
+        el.concBox.style.display = isPure ? 'none' : 'flex';
+        el.obsText.classList.toggle('sugar-theme', !isPure);
+
+        el.macroBadge.textContent = isPure ? '開口玻璃燒杯（純水）' : '開口玻璃燒杯（糖水）';
+        el.macroBadge.className = isPure ? 'badge badge-blue' : 'badge badge-orange';
+        el.chartRangeLabel.textContent = isPure ? '溫度範圍：-20°C ~ 130°C' : '溫度範圍：20°C ~ 155°C';
+
+        renderQuickJumps();
+        updateUI();
+      }
+
+      // ==========================================
+      // 8. 事件綁定與 Canvas 自適應縮放
+      // ==========================================
+      function resizeCanvas(key, wrap) {
+        const rect = wrap.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const c = canvases[key];
+        c.w = rect.width;
+        c.h = rect.height;
+        c.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        c.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        c.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      const ro = new ResizeObserver(() => {
+        resizeCanvas('macro', el.macroWrap);
+        resizeCanvas('micro', el.microWrap);
+        resizeCanvas('chart', el.chartWrap);
+      });
+      ro.observe(el.macroWrap);
+      ro.observe(el.microWrap);
+      ro.observe(el.chartWrap);
+
+      // 模式切換
+      el.btnModePure.addEventListener('click', () => switchMode('pure'));
+      el.btnModeSugar.addEventListener('click', () => switchMode('sugar'));
+
+      // 純水虛線疊加
+      el.chkOverlayPure.addEventListener('change', (e) => {
+        state.overlayPure = e.target.checked;
+      });
+
+      // 播放/暫停/重設
+      el.btnPlay.addEventListener('click', () => {
+        if (state.t >= 100) state.t = 0;
+        state.isPlaying = !state.isPlaying;
+        el.btnPlay.textContent = state.isPlaying ? '⏸ 暫停' : '▶ 播放';
+      });
+
+      el.btnReset.addEventListener('click', () => {
+        state.isPlaying = false;
+        state.t = 0;
+        el.btnPlay.textContent = '▶ 播放';
+        updateUI();
+      });
+
+      // 倍速
+      el.speedBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.speed = parseFloat(btn.dataset.speed);
+          el.speedBtns.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      // 時間軸拖曳
+      el.timeSlider.addEventListener('input', (e) => {
+        state.t = parseFloat(e.target.value);
+        updateUI();
+      });
+
+      // 點擊或拖曳曲線圖直接跳轉時間
+      let isDraggingChart = false;
+      function seekFromChartEvent(e) {
+        const rect = el.chartCanvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const x = clientX - rect.left;
+        const plotW = rect.width - chartPadding.left - chartPadding.right;
+        if (plotW <= 0) return;
+        const ratio = (x - chartPadding.left) / plotW;
+        state.t = Math.max(0, Math.min(100, ratio * 100));
+        updateUI();
+      }
+
+      el.chartCanvas.addEventListener('mousedown', (e) => {
+        isDraggingChart = true;
+        seekFromChartEvent(e);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (isDraggingChart) seekFromChartEvent(e);
+      });
+      window.addEventListener('mouseup', () => {
+        isDraggingChart = false;
+      });
+      el.chartCanvas.addEventListener('touchstart', (e) => {
+        isDraggingChart = true;
+        seekFromChartEvent(e);
+      }, { passive: true });
+      el.chartCanvas.addEventListener('touchmove', (e) => {
+        if (isDraggingChart) seekFromChartEvent(e);
+      }, { passive: true });
+      window.addEventListener('touchend', () => {
+        isDraggingChart = false;
+      });
+
+      // ==========================================
+      // 9. 主動畫迴圈
+      // ==========================================
+      function loop(timestamp) {
+        if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+        const dt = (timestamp - state.lastTimestamp) / 1000;
+        state.lastTimestamp = timestamp;
+        state.animClock += Math.min(dt, 0.05);
+
+        if (state.isPlaying) {
+          // 1x 速度約 16 秒走完 0~100
+          state.t += dt * 6.2 * state.speed;
+          if (state.t >= 100) {
+            state.t = 100;
+            state.isPlaying = false;
+            el.btnPlay.textContent = '▶ 重播';
+          }
+          updateUI();
+        }
+
+        updateParticles(dt);
+        drawMacro();
+        drawMicro();
+        drawChart();
+
+        requestAnimationFrame(loop);
+      }
+
+      window.onload = function () {
+        initParticles();
+        resizeCanvas('macro', el.macroWrap);
+        resizeCanvas('micro', el.microWrap);
+        resizeCanvas('chart', el.chartWrap);
+        renderQuickJumps();
+        updateUI();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
